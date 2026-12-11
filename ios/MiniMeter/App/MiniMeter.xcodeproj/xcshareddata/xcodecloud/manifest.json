@@ -1,0 +1,9 @@
+{
+  "id" : "d91e0a36-a7fe-43c9-b124-3b96aab5c617",
+  "targets" : [
+    {
+      "id" : "cb31bd4f-4f8a-4b87-87cc-fe85a24a4fcf",
+      "name" : "MiniMeter"
+    }
+  ]
+}
