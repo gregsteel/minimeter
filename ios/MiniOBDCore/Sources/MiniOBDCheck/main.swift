@@ -1,0 +1,260 @@
+import Foundation
+@testable import MiniOBDCore
+
+// Replays the BEST/2 instruction tests on the Swift interpreter and diffs against output recorded from an independent reference interpreter.
+let ecuDir = repoRoot.appendingPathComponent("EdiabasLib/Test/Ecu").path
+let goldenDir = kitRoot.appendingPathComponent("Tests/MiniOBDCoreTests/Golden")
+
+func format(_ sets: [ResultSet]) -> String {
+    var out = ""
+    for (n, set) in sets.enumerated() {
+        out += " SET \(n)\n"
+        for key in set.keys.sorted() where key != "JOBSTATUS" {
+            let r = set[key]!
+            let t = "Type" + "\(r.type)".dropFirst(4).uppercased()
+            let v: String
+            switch r.value {
+            case .int(let i): v = "\(i)"
+            case .double(let d): v = dotNetDouble(d)
+            case .string(let s): v = s
+            case .bytes(let b): v = b.map { String(format: "%02X", $0) }.joined(separator: "-")
+            }
+            out += "  \(key) [\(t)] = \(v)\n"
+        }
+    }
+    return out
+}
+
+func runJobs(_ ecu: String, _ jobs: [String]) throws -> String {
+    let ed = DiagEngine(ecuPath: ecuDir)
+    try ed.resolveSgbdFile(ecu)
+    var out = ""
+    for job in jobs {
+        out += "JOB \(job)\n"
+        ed.argString = ""
+        do { try ed.executeJob(job) } catch let e as DiagException {
+            out += "EXC Error occurred: \(e.code.ediabasName)\n"
+            continue
+        } catch {
+            out += "EXC executeJob\n"
+            continue
+        }
+        out += format(ed.resultSets ?? [])
+    }
+    return out
+}
+
+// CLI mode: MiniOBDCheck scan <ecuDir> <recording.sim>   (vehicle scan against a recording)
+if CommandLine.arguments.count >= 4, CommandLine.arguments[1] == "scan" {
+    let dir = CommandLine.arguments[2]
+    let file = try SimFileResponder(contentsOf: URL(fileURLWithPath: CommandLine.arguments[3]))
+    let sim = ElmSimulator()
+    sim.responder = { t, p in file.answer(target: t, payload: p) }
+    let ed = DiagEngine(ecuPath: dir)
+    if ProcessInfo.processInfo.environment["SCAN_DEBUG"] != nil {
+        ed.setConfigProperty("BipDebugLevel", "3")
+        ed.logHandler = { _, m in if m.hasPrefix("scan:") || m.hasPrefix("executeJob") || m.contains("***") || m.hasPrefix("SetError") { print("  LOG", m) } }
+    }
+    let iface = ElmAdapter(transport: sim)
+    ed.interface = iface
+    let t0 = Date()
+    let map = EcuMap.build(ecuDir: dir)
+    let names = EcuMap.ecuNames(ecuDir: dir)
+    print(String(format: "maps ready in %.1f s", Date().timeIntervalSince(t0)))
+    _ = try iface.interfaceConnect()
+    let scanner = VehicleScanner(engine: ed, interface: iface, ecuDir: dir, map: map, names: names)
+    var last = ""
+    let results = scanner.scan(progress: { f, m in if m != last && !m.hasPrefix("Looking") { print(String(format: "%3.0f%% %@", f * 100, m)); last = m } }, shouldStop: { false })
+    print(String(format: "scan finished in %.1f s, %d ECUs", Date().timeIntervalSince(t0), results.count))
+    // quick scan with what the full scan just learned
+    let known = results.compactMap { $0.known }
+    let t1 = Date()
+    let quick = scanner.scan(known: known, progress: { _, _ in }, shouldStop: { false })
+    print(String(format: "quick scan of %d known ECUs in %.1f s: %d ECUs, %d faults (full scan: %d faults)", known.count, Date().timeIntervalSince(t1), quick.count, quick.reduce(0) { $0 + $1.faults.count }, results.reduce(0) { $0 + $1.faults.count }))
+    for r in results {
+        print("\(r.addressText) \(r.name) group=\(r.group) variant=\(r.variant) faults=\(r.faults.count) \(r.error ?? "")")
+        for f in r.faults { print("     \(f.codeText) \(f.location)") }
+    }
+    exit(0)
+}
+
+// CLI mode: MiniOBDCheck ecumap <ecuDir>
+if CommandLine.arguments.count >= 3, CommandLine.arguments[1] == "ecumap" {
+    let t0 = Date()
+    let map = EcuMap.build(ecuDir: CommandLine.arguments[2])
+    print("group map: \(map.count) addresses in \(String(format: "%.1f", Date().timeIntervalSince(t0))) s")
+    let names = EcuMap.ecuNames(ecuDir: CommandLine.arguments[2])
+    print("names: \(names.count) addresses")
+    for a in map.keys.sorted() { print(String(format: "0x%02X", a), names[a] ?? "?", map[a]!.joined(separator: ", ")) }
+    exit(0)
+}
+
+// CLI mode: MiniOBDCheck tables <ecuDir> <sgbd> [table]  (list tables, or dump one; no adapter needed)
+if CommandLine.arguments.count >= 4, CommandLine.arguments[1] == "tables" {
+    let ed = DiagEngine(ecuPath: CommandLine.arguments[2])
+    ed.noInitForVJobs = true
+    do {
+        if CommandLine.arguments[3].lowercased().hasSuffix(".grp") { ed.sgbdFileName = CommandLine.arguments[3] }
+        else { try ed.resolveSgbdFile(CommandLine.arguments[3]) }
+        if CommandLine.arguments.count > 4 {
+            try ed.executeJob("_TABLES")   // opens the file
+            for line in try ed.tableLines(CommandLine.arguments[4]) ?? [] { print(line.joined(separator: " | ")) }
+        } else {
+            try ed.executeJob("_TABLES")
+            for set in (ed.resultSets ?? []).dropFirst() { print(set["TABLE"]?.value.asString ?? "") }
+        }
+    } catch { print("ERROR:", error) }
+    exit(0)
+}
+
+// CLI mode: MiniOBDCheck probe <ecuDir> <sgbd> <job> [args]: prints the requests a job sends, answering every 0x2C with a positive reply
+if CommandLine.arguments.count >= 5, CommandLine.arguments[1] == "probe" {
+    let sim = ElmSimulator()
+    sim.responder = { t, p in
+        print("REQ", String(format: "%02X", t), p.map { String(format: "%02X", $0) }.joined(separator: " "))
+        if p.first == 0x2C { return [SimEcuAnswer(source: t, payload: [0x6C] + p.dropFirst().prefix(1))] }
+        // PROBE_REPLY="62 10 01 ..." answers every other request with these bytes
+        if let hex = ProcessInfo.processInfo.environment["PROBE_REPLY"] {
+            return [SimEcuAnswer(source: t, payload: hex.split(separator: " ").compactMap { UInt8($0, radix: 16) })]
+        }
+        return nil
+    }
+    let ed = DiagEngine(ecuPath: CommandLine.arguments[2])
+    ed.interface = ElmAdapter(transport: sim)
+    do {
+        try ed.resolveSgbdFile(CommandLine.arguments[3])
+        ed.argString = CommandLine.arguments.count > 5 ? CommandLine.arguments[5] : ""
+        if ProcessInfo.processInfo.environment["PROBE_TRACE"] != nil { ed.opTrace = { print("OP", $0) } }
+        if let hex = ProcessInfo.processInfo.environment["PROBE_ARGBIN"] {
+            ed.argBinary = hex.split(separator: " ").compactMap { UInt8($0, radix: 16) }
+        }
+        try ed.executeJob(CommandLine.arguments[4])
+        if ProcessInfo.processInfo.environment["PROBE_REPLY"] != nil { print(format(ed.resultSets ?? [])) }
+    } catch { print("ERROR:", error) }
+    exit(0)
+}
+
+// CLI mode: MiniOBDCheck blecheck <ecuDir> <adapterName>: connects over real Bluetooth to a simulator (ElmBleSim --car --name <adapterName>),
+// reads live data, then runs a quick scan the way the dashboard does, and prints the engine ECU's faults.
+if CommandLine.arguments.count >= 4, CommandLine.arguments[1] == "blecheck" {
+    let dir = CommandLine.arguments[2]
+    let wanted = CommandLine.arguments[3]
+    Task {
+        do {
+            let central = BleCentral()
+            central.log = { print("BLE:", $0) }
+            try await central.waitUntilReady()
+            var found: BleDevice?
+            central.startScan { d in if d.name == wanted { found = d } }
+            for _ in 0..<100 where found == nil { try await Task.sleep(nanoseconds: 100_000_000) }
+            central.stopScan()
+            guard let device = found else { print("adapter \(wanted) not found"); exit(1) }
+            let t = try await central.connect(device)
+            let adapter = ElmAdapter(transport: t)
+            let engine = DiagEngine(ecuPath: dir)
+            engine.setConfigProperty("BipDebugLevel", ProcessInfo.processInfo.environment["BLE_DEBUG"] != nil ? "3" : "0")
+            engine.logHandler = { _, m in print("LOG", m) }
+            engine.interface = adapter
+            try engine.resolveSgbdFile("MVD1722.prg")
+            let reader = FixedLiveReader(engine: engine, signals: MiniSignals.all)
+            try reader.define()
+            for _ in 0..<3 { let s = try reader.read(); print("live: rpm", s.values["STAT_NMOT_W_MW"] ?? -1, "coolant", s.values["STAT_TCO_MES"] ?? -1) }
+            let scanner = VehicleScanner(engine: engine, interface: adapter, ecuDir: dir, map: EcuMap.build(ecuDir: dir), names: EcuMap.ecuNames(ecuDir: dir))
+            let known = [KnownEcu(address: 0x12, name: "DME", group: "D_MOTOR.grp", variant: "mvd1722"),
+                         KnownEcu(address: 0x72, name: "FRM", group: "D_KBM.grp", variant: "frm_70"),
+                         KnownEcu(address: 0x63, name: "Head unit", group: "D_EC.grp", variant: "champ2r")]
+            let start = Date()
+            let results = scanner.scan(known: known, progress: { _, _ in }, shouldStop: { false })
+            print(String(format: "quick scan %.1f s: ", Date().timeIntervalSince(start)) + results.map { String(format: "%02X:", $0.address) + $0.faults.map { String(format: "%04llX", $0.code) }.joined(separator: ",") }.joined(separator: "  "))
+            exit(0)
+        } catch { print("ERROR:", error); exit(1) }
+    }
+    RunLoop.main.run()
+}
+
+// CLI mode: MiniOBDCheck jobinfo <ecuDir> <sgbd> <job>: prints the job's description lines
+if CommandLine.arguments.count >= 5, CommandLine.arguments[1] == "jobinfo" {
+    let ed = DiagEngine(ecuPath: CommandLine.arguments[2])
+    do {
+        try ed.resolveSgbdFile(CommandLine.arguments[3])
+        try ed.openCurrentFile()
+        for l in ed.jobComments(CommandLine.arguments[4]) { print(l) }
+    } catch { print("ERROR:", error) }
+    exit(0)
+}
+
+// CLI mode: MiniOBDCheck simrun <ecuDir> <sgbd> <job> <recording.sim> [args]  (full stack against a replayed recording)
+if CommandLine.arguments.count >= 6, CommandLine.arguments[1] == "simrun" {
+    let ed = DiagEngine(ecuPath: CommandLine.arguments[2])
+    ed.setConfigProperty("BipDebugLevel", "3")
+    ed.logHandler = { _, m in print("LOG", m) }
+    do {
+        let file = try SimFileResponder(contentsOf: URL(fileURLWithPath: CommandLine.arguments[5]))
+        let sim = ElmSimulator()
+        sim.responder = { t, p in
+            let r = file.answer(target: t, payload: p)
+            if r == nil { print("MISS", String(format: "%02X", t), p.map { String(format: "%02X", $0) }.joined(separator: " ")) }
+            return r
+        }
+        ed.interface = ElmAdapter(transport: sim)
+        try ed.resolveSgbdFile(CommandLine.arguments[3])
+        ed.argString = CommandLine.arguments.count > 6 ? CommandLine.arguments[6] : ""
+        try ed.executeJob(CommandLine.arguments[4])
+        print(format(ed.resultSets ?? []))
+        try ed.closeAll()
+    } catch { print("ERROR:", error) }
+    exit(0)
+}
+
+// CLI mode: MiniOBDCheck run <ecuDir> <sgbd> <job> [args]  (no adapter, jobs that need no communication)
+if CommandLine.arguments.count >= 5, CommandLine.arguments[1] == "run" {
+    let ed = DiagEngine(ecuPath: CommandLine.arguments[2])
+    ed.setConfigProperty("BipDebugLevel", "3")
+    ed.logHandler = { _, m in print("LOG", m) }
+    do {
+        try ed.resolveSgbdFile(CommandLine.arguments[3])
+        ed.argString = CommandLine.arguments.count > 5 ? CommandLine.arguments[5] : ""
+        try ed.executeJob(CommandLine.arguments[4])
+        print(format(ed.resultSets ?? []))
+    } catch { print("ERROR:", error) }
+    exit(0)
+}
+
+var failed = false
+
+let names = try String(contentsOf: goldenDir.deletingLastPathComponent().appendingPathComponent("opnames.txt"), encoding: .utf8)
+    .split(separator: " ").map(String.init)
+if DiagEngine.ocList.map({ $0.name }) == names { print("opcode table: OK (\(names.count))") } else { print("opcode table: MISMATCH"); failed = true }
+
+let jobs = try String(contentsOf: goldenDir.appendingPathComponent("cmd_test2.jobs"), encoding: .utf8).split(separator: "\n").map(String.init)
+let golden = try String(contentsOf: goldenDir.appendingPathComponent("cmd_test2.txt"), encoding: .utf8)
+let actual = try runJobs("cmd_test2", ["INFO"] + jobs)
+// results derived from the clock differ every day and say nothing about the interpreter
+func stable(_ text: String) -> [Substring] {
+    text.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.contains("DATE [TypeY]") && !$0.contains("TIME [TypeY]") }
+}
+let g = stable(golden)
+let a = stable(actual)
+var diffs = 0
+for i in 0..<max(g.count, a.count) {
+    let gl = i < g.count ? String(g[i]) : "<none>"
+    let al = i < a.count ? String(a[i]) : "<none>"
+    if gl != al {
+        diffs += 1
+        if diffs <= 30 { print("line \(i + 1):\n  ref: \(gl)\n  swf: \(al)") }
+    }
+}
+print("cmd_test2: \(diffs == 0 ? "OK" : "\(diffs) differing lines") (\(g.count) lines)")
+if diffs != 0 { failed = true }
+if !runElmTests() { failed = true }
+if !runFaultTests() { failed = true }
+if !runR56Tests() { failed = true }
+if !runLiveTests() { failed = true }
+if !runFixedLiveTests() { failed = true }
+if !runServiceTests() { failed = true }
+if !runIdentityTests() { failed = true }
+if !runCodingTests() { failed = true }
+if !runAnalysisTests() { failed = true }
+if !runCarScanTests() { failed = true }
+if !runR56CarTests() { failed = true }
+exit(failed ? 1 : 0)

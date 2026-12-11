@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3e8ea"/>
+      <stop offset="1" stop-color="#bcc6cb"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#555d65"/>
+      <stop offset="1" stop-color="#3a4147"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9c5cd"/>
+      <stop offset="1" stop-color="#76848f"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <!-- diagnostic pulse -->
+  <polyline points="70,120 330,120 372,120 404,64 446,188 484,102 512,120 954,120"
+            fill="none" stroke="#12a58a" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g transform="translate(82,222) scale(0.82)">
+    <!-- wheels -->
+    <path d="M18 560 L180 600 L180 780 Q180 800 150 802 L60 802 Q20 800 18 760 Z" fill="#0d1013"/>
+    <path d="M1050 560 L905 600 L905 780 Q905 800 935 802 L1010 802 Q1050 800 1052 760 Z" fill="#0d1013"/>
+
+    <!-- mirrors -->
+    <g fill="#0d1013">
+      <path d="M30 215 Q30 180 75 178 Q125 178 125 225 L122 255 L98 268 L92 255 Q50 262 34 240 Z"/>
+      <path d="M1040 215 Q1040 180 995 178 Q945 178 945 225 L948 255 L972 268 L978 255 Q1020 262 1036 240 Z"/>
+    </g>
+
+    <!-- roof edge, pillars and windscreen -->
+    <path d="M238 30 Q535 -2 848 30 L828 55 L255 55 Z" fill="#0d1013"/>
+    <path d="M255 52 L828 52 L930 262 Q535 246 155 262 Z" fill="url(#glass)"/>
+    <path d="M300 62 L520 62 L430 238 L215 238 Z" fill="#ffffff" opacity="0.13"/>
+    <path d="M238 30 L258 52 L162 243 L132 252 Z" fill="#0d1013"/>
+    <path d="M848 30 L828 52 L925 243 L955 252 Z" fill="#0d1013"/>
+
+    <!-- body -->
+    <path d="M22 420 Q16 275 130 252 Q535 232 950 252 Q1056 275 1048 420 L1050 560 Q1050 650 990 690 Q535 730 80 690 Q18 650 22 560 Z"
+          fill="url(#body)" stroke="#0d1013" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M132 252 Q535 232 950 252" fill="none" stroke="#0d1013" stroke-width="9" stroke-linecap="round"/>
+
+    <!-- bonnet stripes -->
+    <path d="M235 252 L312 250 Q360 330 385 414 L305 418 Q282 330 235 252 Z" fill="#0d1013"/>
+    <path d="M835 252 L758 250 Q710 330 685 414 L765 418 Q788 330 835 252 Z" fill="#0d1013"/>
+
+    <!-- headlights -->
+    <ellipse cx="150" cy="380" rx="74" ry="78" fill="#e8edf0" stroke="#0d1013" stroke-width="16"/>
+    <ellipse cx="920" cy="380" rx="74" ry="78" fill="#e8edf0" stroke="#0d1013" stroke-width="16"/>
+    <path d="M110 345 Q135 315 175 322" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+    <path d="M880 345 Q905 315 945 322" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+
+    <!-- diagnostic badge where the bonnet badge would be -->
+    <circle cx="535" cy="385" r="40" fill="#0d1013"/>
+    <circle cx="535" cy="385" r="33" fill="none" stroke="#12a58a" stroke-width="6"/>
+    <text x="535" y="394" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="800" font-size="26" letter-spacing="1" fill="#ffffff">OBD</text>
+
+    <!-- grille, fog lamps, lower intake -->
+    <path d="M300 440 Q535 424 770 440 Q830 452 878 535 Q890 562 872 592 Q850 620 800 622 L270 622 Q220 620 202 592 Q192 558 214 520 Q255 452 300 440 Z" fill="#0d1013"/>
+    <path d="M300 458 Q535 444 770 458" fill="none" stroke="#2b3237" stroke-width="6" stroke-linecap="round"/>
+    <path d="M62 566 Q135 552 186 590 Q198 640 152 662 Q82 668 60 640 Z" fill="#0d1013"/>
+    <path d="M1008 566 Q935 552 884 590 Q872 640 918 662 Q988 668 1010 640 Z" fill="#0d1013"/>
+    <rect x="228" y="642" width="627" height="58" rx="29" fill="#0d1013"/>
+    <path d="M100 686 Q535 730 990 686 L930 748 Q535 792 150 748 Z" fill="#0d1013"/>
+  </g>
+</svg>
