@@ -131,6 +131,10 @@ public final class DiagnosticSession: ObservableObject {
             profiles = list
         }
         // migrate the single folder of earlier versions
+        // the ECU set shipped inside the app, if any
+        if Self.bundledFolder != nil, !profiles.contains(where: { $0.bookmark.isEmpty }) {
+            profiles.insert(EcuProfile(name: "Built-in", bookmark: Data()), at: 0)
+        }
         if profiles.isEmpty, let legacy = UserDefaults.standard.data(forKey: Self.legacyBookmarkKey),
            let url = Self.resolve(legacy)?.url {
             profiles = [EcuProfile(name: url.lastPathComponent, bookmark: legacy)]
@@ -147,7 +151,14 @@ public final class DiagnosticSession: ObservableObject {
         recentSgbd = loadRecents()
     }
 
+    /// ECU files bundled with the app (an empty bookmark marks the built-in profile).
+    static var bundledFolder: URL? {
+        let u = Bundle.main.resourceURL?.appendingPathComponent("R56_v74")
+        return u.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+    }
+
     private static func resolve(_ data: Data) -> (url: URL, stale: Bool)? {
+        if data.isEmpty { return bundledFolder.map { ($0, false) } }
         var stale = false
         #if os(iOS)
         let options: URL.BookmarkResolutionOptions = []
