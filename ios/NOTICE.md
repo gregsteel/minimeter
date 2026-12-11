@@ -8,4 +8,5 @@ The GPL requires that this notice and the licence text stay with any copy or mod
 keep this file when the code is moved or published.
 
 ECU description files (`*.prg`, `*.grp`) and coding data are the property of their manufacturer. They are **not** part
-of this repository and are never bundled with the app; the app reads the files you provide.
+of this repository. Public builds do not contain them. Private test builds bundle a copy for personal use, and the app
+otherwise reads the files you provide.
