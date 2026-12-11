@@ -5,11 +5,11 @@ import PackageDescription
 let package = Package(
     name: "ElmBleSim",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(path: "../MiniOBDCore")],
+    dependencies: [.package(path: "../MiniMeterCore")],
     targets: [
         .executableTarget(
             name: "ElmBleSim",
-            dependencies: [.product(name: "MiniOBDCore", package: "MiniOBDCore")],
+            dependencies: [.product(name: "MiniMeterCore", package: "MiniMeterCore")],
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [
                 // Bluetooth needs a usage description even for command line tools

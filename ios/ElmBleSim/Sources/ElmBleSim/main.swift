@@ -1,6 +1,6 @@
 import Foundation
 @preconcurrency import CoreBluetooth
-import MiniOBDCore
+import MiniMeterCore
 
 // Usage: ElmBleSim [recording.sim] [--name OBDII]
 //        ElmBleSim --car <recording.sim> [--scenario drive|idle|cold|ignition|vvt-fault] [--speed 5]

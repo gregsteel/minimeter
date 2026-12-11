@@ -5,7 +5,7 @@ Mac command line tool that pretends to be a BLE ELM327 adapter (service FFE0 / c
 ```
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer   # if Xcode is not selected
 swift build
-.build/debug/ElmBleSim ../MiniOBDCore/Tests/MiniOBDCoreTests/Golden/r56_doc.sim     # telegrams captured on a MINI R56
+.build/debug/ElmBleSim ../MiniMeterCore/Tests/MiniMeterCoreTests/Golden/r56_doc.sim     # telegrams captured on a MINI R56
 .build/debug/ElmBleSim                                                           # built-in test ECU 0x12
 ```
 
@@ -18,7 +18,7 @@ swift build
 ## Simulated MINI R56
 
 ```
-.build/debug/ElmBleSim --car ../MiniOBDCore/Tests/MiniOBDCoreTests/Golden/r56_car.sim --scenario drive --speed 5
+.build/debug/ElmBleSim --car ../MiniMeterCore/Tests/MiniMeterCoreTests/Golden/r56_car.sim --scenario drive --speed 5
 ```
 
 The whole car, modelled from what a real 2011 R56 answered:

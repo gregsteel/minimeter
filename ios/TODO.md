@@ -1,12 +1,12 @@
-# MiniOBD plan
+# MiniMeter plan
 
-MiniOBD is a diagnostics, live-data and (later) coding app for one car: a 2011 MINI Cooper S **R56** (N18 engine, DME `MVD1722` at 0x12, D-CAN). It talks to the car through a Bluetooth LE adapter (vLinker MC+, STN1151). The design is Mini-first: screens are built for this car and then generalised, not the other way round.
+MiniMeter is a diagnostics, live-data and (later) coding app for one car: a 2011 MINI Cooper S **R56** (N18 engine, DME `MVD1722` at 0x12, D-CAN). It talks to the car through a Bluetooth LE adapter (vLinker MC+, STN1151). The design is Mini-first: screens are built for this car and then generalised, not the other way round.
 
 ## Where it stands (2026-10-10)
 
 Working on the real car through the real adapter: connect, adapter init, ISO-TP, group resolution, fault read, info-memory read, whole-vehicle scan (about 18 ECUs found), quick scan, auto-reconnect after a link drop, named ECU sets, German-to-English translation, timestamped trace file (`Documents/trace-latest.txt`).
 
-Verified against telegrams captured on the car (tests in `MiniOBDCheck`, `R56Tests.swift`, recording `Golden/r56_doc.sim`; they need the licensed R56 ECU files, so they skip when those are missing): engine info memory 11610 / 11352, body-module fault 43200, live block (687 rpm, intake cam -25.61, exhaust cam +5.18, coolant 98.25, intake air 30, torque -6). The same telegrams give identical output in an independent reference interpreter.
+Verified against telegrams captured on the car (tests in `MiniMeterCheck`, `R56Tests.swift`, recording `Golden/r56_doc.sim`; they need the licensed R56 ECU files, so they skip when those are missing): engine info memory 11610 / 11352, body-module fault 43200, live block (687 rpm, intake cam -25.61, exhaust cam +5.18, coolant 98.25, intake air 30, torque -6). The same telegrams give identical output in an independent reference interpreter.
 
 ## The Mini screens (build order: dashboard, faults, service, coding)
 
@@ -63,7 +63,7 @@ Screens are assembled from page definitions (which job on which ECU, which resul
 - [ ] Reconnect to the last adapter on launch; resume cleanly after the app was suspended.
 - [ ] Share button for the trace file; settings for units and language; accessibility; iPad layout; icon design pass (placeholder today).
 - [ ] ECU files: the R56 set is about 100 MB. Produce a leaner per-vehicle subset from a scan (the variants actually used plus the files they depend on) and offer it as an export, so the phone needs less and choosing the right set is automatic. (Source of the full sets: https://drive.google.com/drive/folders/1JOlnLL8s8bE41mK132dD3yg37tQbdF3c)
-- [ ] XCTest target (`MiniOBDCoreTests`) runs under Xcode: check it passes there.
+- [ ] XCTest target (`MiniMeterCoreTests`) runs under Xcode: check it passes there.
 
 ## Housekeeping
 - Licence: GPLv3, derived engine; see `NOTICE.md`. Distribution (TestFlight / App Store) is postponed until the licence situation with the original author is settled. Do not upload before that.
@@ -71,6 +71,6 @@ Screens are assembled from page definitions (which job on which ECU, which resul
 - Before any contribution upstream: split into reviewable commits, short design document, accurate build instructions.
 
 ## Tools in this folder
-- `MiniOBDCore/` engine package + `MiniOBDCheck` command line checks (modes: run, simrun, tables, ecumap, scan).
+- `MiniMeterCore/` engine package + `MiniMeterCheck` command line checks (modes: run, simrun, tables, ecumap, scan).
 - `ElmBleSim/` Mac BLE adapter simulator replaying `.sim` recordings (`Golden/obd.sim`, `obd_faults.sim` for an E60 car, `r56_doc.sim` captured on the R56).
-- `MiniOBD/` SwiftUI library plus `App/MiniOBD.xcodeproj`.
+- `MiniMeter/` SwiftUI library plus `App/MiniMeter.xcodeproj`.
